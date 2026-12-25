@@ -44,8 +44,19 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
           mkdir -p dist
-          cp target/release/apk/*.apk "dist/nbdigital-android-v${VERSION}.apk"
+          shopt -s nullglob
+          APK_FILES=(target/release/apk/*.apk)
+          if (( ${#APK_FILES[@]} == 0 )); then
+            echo "No APK files were produced." >&2
+            exit 1
+          fi
+
+          cp "${APK_FILES[0]}" "dist/nbdigital-android-v${VERSION}.apk"
+          for ((i = 1; i < ${#APK_FILES[@]}; i++)); do
+            cp "${APK_FILES[$i]}" "dist/nbdigital-android-v${VERSION}-$((i + 1)).apk"
+          done
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
