@@ -1,0 +1,43 @@
+[package]
+name = "nbdigital"
+version = "0.3.9"
+edition = "2021"
+[dependencies]
+eframe = "=0.27.2"
+rustfft = "6"
+cpal = "0.15"
+hound = "3.5"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.29", features = ["android-native-activity"] }
+cpal = { version = "0.15", features = ["oboe-shared-stdcxx"] }
+
+[package.metadata.android]
+package = "com.nbdigital.rx"
+apk_name = "nbd-rx"
+build_targets = ["aarch64-linux-android"]
+runtime_libs = "android-libs"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+[[package.metadata.android.uses_permission]]
+name = "android.permission.RECORD_AUDIO"
+
+[package.metadata.android.application]
+label = "NBD RX"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+
+[package.metadata.android.application.activity]
+orientation = "sensorLandscape"
+
+[profile.release]
+opt-level = 3
+
+[workspace]
