@@ -1,11 +1,35 @@
-name: android
-on: [push, workflow_dispatch]
+name: Android APK
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (for example 1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Version must look like 1.2.3 (optional prerelease suffix allowed)." >&2
+            exit 1
+          fi
+
       - run: rustup target add aarch64-linux-android && cargo install cargo-apk --version 0.10.0 --locked
+
       - name: Build APK
         run: |
           export ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME"
@@ -14,7 +38,29 @@ jobs:
           keytool -genkeypair -keystore /tmp/k.jks -storepass android -keypass android -alias k -keyalg RSA -validity 10000 -dname CN=nbd
           export CARGO_APK_RELEASE_KEYSTORE=/tmp/k.jks CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android
           cargo apk build --lib --release
-      - uses: actions/upload-artifact@v4
+
+      - name: Prepare release asset
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist
+          cp target/release/apk/*.apk "dist/nbdigital-android-v${VERSION}.apk"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
           name: nbd-rx-apk
           path: target/release/apk/*.apk
+          if-no-files-found: error
+
+      - name: Publish Android release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: android-v${{ inputs.version }}
+          name: NBDigital Android v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
